@@ -7,7 +7,7 @@ owners:
   - "@rdegez"
 editor: "@rdegez"
 creation-date: 2026-10-05
-last-updated: 2026-11-05
+last-updated: 2026-11-16
 status: implementable
 ---
 
@@ -135,7 +135,7 @@ A key can be shared on purpose: several PVCs can reference the same Secret, for 
 
 ### Provisioning (controller)
 
-At CreateVolume of a new volume (a retried request for an existing volume returns it as is), the controller, which learns the PVC through the external-provisioner's `--extra-create-metadata` and reads it from an informer cache (the API server only for a PVC the cache does not have yet):
+At CreateVolume of a new volume (a retried request for an existing volume returns it as is), the controller, which learns the PVC through the external-provisioner's `--extra-create-metadata` and reads it from an informer cache (the API server only for a PVC the cache does not have yet, or holds with another UID than the one the volume is named after, e.g. a PVC deleted and recreated with the same name):
 
 1. reads both signals: a non-boolean `autoCreateEncryptionKey` is rejected with `InvalidArgument`, and so is an annotation that is empty or does not lead to a valid Secret (see step 3); a PVC that cannot be read fails the provisioning (it is retried), since it may name its own key;
 2. **fails closed**: a key source without the `encryption` parameter, or with `encryption: off`, is rejected with `InvalidArgument`, instead of provisioning a plaintext volume. Without a key source, `encryption` behaves as before: a legacy `keylocation`, or a key inherited from an encrypted parent dataset;
