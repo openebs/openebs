@@ -7,7 +7,7 @@ owners:
   - "@rdegez"
 editor: "@rdegez"
 creation-date: 2026-10-05
-last-updated: 2026-11-16
+last-updated: 2026-11-18
 status: implementable
 ---
 
@@ -137,8 +137,8 @@ A key can be shared on purpose: several PVCs can reference the same Secret, for 
 
 At CreateVolume of a new volume (a retried request for an existing volume returns it as is), the controller, which learns the PVC through the external-provisioner's `--extra-create-metadata` and reads it from an informer cache (the API server only for a PVC the cache does not have yet, or holds with another UID than the one the volume is named after, e.g. a PVC deleted and recreated with the same name):
 
-1. reads both signals: a non-boolean `autoCreateEncryptionKey` is rejected with `InvalidArgument`, and so is an annotation that is empty or does not lead to a valid Secret (see step 3); a PVC that cannot be read fails the provisioning (it is retried), since it may name its own key;
-2. **fails closed**: a key source without the `encryption` parameter, or with `encryption: off`, is rejected with `InvalidArgument`, instead of provisioning a plaintext volume. Without a key source, `encryption` behaves as before: a legacy `keylocation`, or a key inherited from an encrypted parent dataset;
+1. reads both signals: a non-boolean `autoCreateEncryptionKey` is rejected with `InvalidArgument`, and so are an `encryption` value that ZFS does not know and an annotation that is empty or does not lead to a valid Secret (see step 3); a PVC that cannot be read fails the provisioning (it is retried), since it may name its own key, and so does, with `FailedPrecondition`, an encrypted volume whose PVC is unknown (no `--extra-create-metadata`);
+2. **fails closed**: a key source with `encryption: off` is rejected with `InvalidArgument`, instead of provisioning a plaintext volume; on a StorageClass that leaves `encryption` unset, a key source enables it with the default cipher (`on`). Without a key source, `encryption` behaves as before: a legacy `keylocation`, or a key inherited from an encrypted parent dataset;
 3. resolves the source:
    - **Secret**: validates it (present, 64 hex characters after trimming surrounding whitespace) and fails fast with `InvalidArgument` otherwise;
    - **auto**: records the reference to `zfs-enc-<volume>` only; the key itself is created by the node (see [Key Lifecycle](#key-lifecycle));
@@ -271,7 +271,7 @@ Keeping the key material out of etcd is then a matter of [etcd encryption at res
 | Risk | Mitigation |
 |---|---|
 | Keys live in etcd (base64). | Documented; recommend etcd encryption at rest with a KMS provider when key custody matters. |
-| A plaintext volume created by mistake. | Fail closed on any key source without `encryption` or with `encryption: off`, and on a clone or a restore whose PVC names another key. |
+| A plaintext volume created by mistake. | A key source enables an unset `encryption`; fail closed on a key source with `encryption: off`, on an encrypted volume whose PVC is unknown, and on a clone or a restore whose PVC names another key. |
 | The managed Secret is the only copy of a key. | `immutable: true`, the ValidatingAdmissionPolicy, and an optional ESO `PushSecret` copy in the KMS. |
 | A managed key deleted while its data still exists. | Deletion is tied to `zfs destroy` on the node, not to the ZFSVolume object, and requires `zfs list` to report the dataset as missing. |
 | The driver namespace deleted, or the driver reinstalled elsewhere, while volumes use generated keys. | The admission policy, kept on `helm uninstall`, blocks the deletion; documented: back the keys up first. |
