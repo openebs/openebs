@@ -1,0 +1,14 @@
+{{- /*
+The mayastor eventing-aggregator Deployment is rendered here instead of in the mayastor chart
+(mayastor.eventing.aggregator.renderedByOpenebs is true), because the mayastor chart's loki is disabled in favour of this
+chart's loki, and the mayastor chart can't tell whether this chart's loki is deployed. The Deployment itself comes from
+the mayastor chart's "eventing_aggregator_deployment" template, rendered with the mayastor chart's context.
+*/}}
+{{- $aggregator := .Values.mayastor.eventing.aggregator }}
+{{- if and .Values.engines.replicated.mayastor.enabled .Values.mayastor.eventing.enabled $aggregator.enabled $aggregator.renderedByOpenebs }}
+{{- $mayastor := (.Subcharts | default dict).mayastor }}
+{{- if not $mayastor }}
+{{- fail "the mayastor sub-chart context (.Subcharts.mayastor) is not available, which is required to render the mayastor eventing-aggregator; Helm 3.10 or later is required" }}
+{{- end }}
+{{- include "eventing_aggregator_deployment" (dict "context" $mayastor "lokiEnabled" (or .Values.loki.enabled .Values.mayastor.loki.enabled)) }}
+{{- end }}
