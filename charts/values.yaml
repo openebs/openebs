@@ -68,6 +68,12 @@ mayastor:
     enabled: false
   alloy:
     enabled: false
+  eventing:
+    aggregator:
+      # The eventing-aggregator Deployment is rendered by this chart instead of the mayastor chart, so that it runs in
+      # Loki mode when this chart's loki is deployed. It is still enabled/disabled with
+      # `mayastor.eventing.aggregator.enabled`.
+      renderedByUmbrella: true
 
 # This runs only for upgrades from openebs v3 to v4. Uses the localpv-provisioner deployment to decide if it's v3 or v4.
 preUpgradeHook:

@@ -37,6 +37,7 @@ openebs
 
 ### Prerequisites
 
+- [Helm](https://helm.sh/docs/intro/install/) v3.14.0 or later
 - [Local PV Hostpath Prerequisites](https://openebs.io/docs/quickstart-guide/prerequisites#local-pv-hostpath-prerequisites)
 - [Local PV LVM Prerequisites](https://openebs.io/docs/quickstart-guide/prerequisites#local-pv-lvm-prerequisites)
 - [Local PV ZFS Prerequisites](https://openebs.io/docs/quickstart-guide/prerequisites#local-pv-zfs-prerequisites)
