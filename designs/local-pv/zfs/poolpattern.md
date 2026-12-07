@@ -51,10 +51,10 @@ matching pools per node.
 
 ## Current Behaviour
 
-`CreateZFSVolume` ([pkg/driver/controller.go](../pkg/driver/controller.go)):
+`CreateZFSVolume` ([pkg/driver/controller.go](https://github.com/openebs/zfs-localpv/blob/develop/pkg/driver/controller.go)):
 
 1. Reads `poolname` from the (case-insensitive) SC parameters.
-2. `getNodeMap(scheduler, pool)` ([pkg/driver/schd_helper.go](../pkg/driver/schd_helper.go))
+2. `getNodeMap(scheduler, pool)` ([pkg/driver/schd_helper.go](https://github.com/openebs/zfs-localpv/blob/develop/pkg/driver/schd_helper.go))
    builds a `node -> weight` map for that single pool by scanning all `ZFSVolume`
    CRs — `VolumeWeighted` counts volumes, `CapacityWeighted` sums their capacity.
    These are the only two algorithms today, and both weigh a node by what has
@@ -230,7 +230,7 @@ all ([lib-csi `Scheduler`](https://github.com/openebs/lib-csi/blob/v0.11.0/pkg/s
 never because nothing fits. So the controller, for a reserving volume, computes the
 suitable set, intersects it with the ordered node list, and if the result is empty
 replaces today's generic `codes.Internal, "scheduler failed, node list is empty"`
-([controller.go:292](https://github.com/openebs/zfs-localpv/blob/develop/pkg/driver/controller.go#L292)) with a capacity-aware verdict:
+([controller.go](https://github.com/openebs/zfs-localpv/blob/develop/pkg/driver/controller.go#L292)) with a capacity-aware verdict:
 
 * **Some** matching pool exists but none fits (`matched`) → `codes.ResourceExhausted`
   with the requested size and pattern in the message. This is the CSI-idiomatic signal
@@ -488,7 +488,7 @@ error surfaces on the first create rather than on every call.
    `reserves := reservesSpace(vtype, thinprovision)` once; build the ordering `nmap` and
    run `schd.Scheduler`; for reserving volumes **intersect** the ordered list with
    `getSuitableNodes` and, when the intersection is empty, replace the generic
-   `codes.Internal` at [controller.go:292](../pkg/driver/controller.go#L292) with the
+   `codes.Internal` at [controller.go](https://github.com/openebs/zfs-localpv/blob/develop/pkg/driver/controller.go) with the
    capacity-aware fail-fast (`ResourceExhausted` when `matched`, `FailedPrecondition`
    otherwise); call `resolvePool` per candidate node in the provisioning loop, passing the
    scheduler name and the fit floor (`size` when reserving, `0` otherwise).
@@ -543,8 +543,8 @@ error surfaces on the first create rather than on every call.
 
 ## Docs
 
-Update [docs/storageclasses.md](../docs/storageclasses.md) and
-[docs/scheduler.md](../docs/scheduler.md); add a sample StorageClass. Both currently
+Update [docs/storageclasses.md](https://github.com/openebs/zfs-localpv/blob/develop/docs/storageclasses.md) and
+[docs/scheduler.md](https://github.com/openebs/zfs-localpv/blob/develop/docs/scheduler.md); add a sample StorageClass. Both currently
 document "two scheduling algorithms" and must be rewritten for **three**, covering when
 `SpaceWeighted` is the right choice over the `CapacityWeighted` default (ordering by the
 room a pool has left rather than by what has been written to it) and noting that
