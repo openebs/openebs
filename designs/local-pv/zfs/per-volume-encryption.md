@@ -7,7 +7,7 @@ owners:
   - "@rdegez"
 editor: "@rdegez"
 creation-date: 2026-10-05
-last-updated: 2026-11-23
+last-updated: 2026-12-09
 status: implementable
 ---
 
@@ -319,6 +319,7 @@ Three pull requests, each building and passing the tests on its own, in this ord
 - 2026-10-15: shared keys, the ESO `deletionPolicy` limitation and the KMS plugin discussion added.
 - 2026-10-22: approved by the maintainers; annotations and labels renamed to the engine-neutral `encryption.openebs.io/` prefix, PV marker values, empty annotation and clone key checks, new risks; then a full review pass of the implementation (positive proof before a key is deleted, no fallback to a generated key on an unreadable PVC, admission policy kept on `helm uninstall`); re-validated end to end.
 - 2026-11-23: aligned with the review of [zfs-localpv#786]: cached PVCs checked by UID, a key source enables an unset `encryption`, an unknown `encryption` value and an encrypted volume whose PVC is unknown rejected, and the PVC annotation made immutable by an admission policy.
+- 2026-12-09: phase 1, keys from a Secret, merged in [zfs-localpv#786].
 
 ## Drawbacks
 
