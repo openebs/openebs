@@ -38,7 +38,9 @@ jobs:
           - os: macos-15-intel
             target: apple-darwin
             arch: x86_64
-            platform: x86_64-darwin
+            # Starting on 2.36 x86 darwin support is removed
+            nix-install-url: https://releases.nixos.org/nix/nix-2.35.6/install
+            nix-install-sha256: 6f7bf206efb54cd4941fb274930dbc74fdfc16fcb06757ef261c8d7d69cfd60e
           - os: cncf-ubuntu-8-32-x86
             target: windows-gnu
             arch: x86_64
@@ -50,19 +52,17 @@ jobs:
           fetch-depth: 0
           submodules: recursive
 
-      - uses: cachix/install-nix-action@v32.1.0
+      - uses: ./mayastor/dependencies/control-plane/utils/dependencies/.github/actions/setup-nix
         with:
-          enable_kvm: false
+          install-url: ${{ matrix.nix-install-url }}
+          install-sha256: ${{ matrix.nix-install-sha256 }}
+
       - run: |
           TAG_ARG=""
-          SYSTEM_ARG=""
           if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
             TAG_ARG="--argstr tag ${{ inputs.tag }}"
           fi
-          if [[ -n "${{ matrix.platform }}" ]]; then
-            SYSTEM_ARG="--argstr system ${{ matrix.platform }}"
-          fi
-          nix-build -A utils.release.${{ matrix.arch }}.${{ matrix.target }}.kubectl-openebs --arg incremental false $TAG_ARG $SYSTEM_ARG
+          nix-build -A utils.release.${{ matrix.arch }}.${{ matrix.target }}.kubectl-openebs --arg incremental false $TAG_ARG
 
       - name: Archive executable
         run: |
