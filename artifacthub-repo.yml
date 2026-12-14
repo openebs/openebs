@@ -14,3 +14,7 @@ owners: # (optional, used to claim repository ownership)
   - name: tiagolobocastro
     email: tiagolobocastro@gmail.com
 
+# Stop Artifact Hub from showing pre-release branches and tags
+ignore:
+  - name: openebs
+    version: "-"
