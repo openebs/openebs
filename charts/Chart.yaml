@@ -14,6 +14,11 @@ keywords:
   - kubernetes
 sources:
   - https://github.com/openebs/openebs
+kubeVersion: ">= 1.23.0-0"
+maintainers:
+  - name: OpenEBS maintainers
+    email: openebs-team@googlegroups.com
+    url: https://github.com/openebs/community/blob/HEAD/MAINTAINERS.md
 dependencies:
   - name: openebs-crds
     version: 4.7.0-develop
