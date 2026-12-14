@@ -381,7 +381,7 @@ entries:
           image: registry.k8s.io/sig-storage/snapshot-controller:v8.6.0
     apiVersion: v2
     appVersion: 4.6.2-prerelease
-    created: "2026-12-13T00:45:24.547786287Z"
+    created: "2026-12-14T00:44:04.568090124Z"
     dependencies:
     - name: openebs-crds
       repository: ""
@@ -415,7 +415,7 @@ entries:
       repository: https://openebs.github.io/mayastor-extensions
       version: 2.12.2
     description: Containerized Attached Storage for Kubernetes
-    digest: 77859ed7c3711100b320f8047fded87c918ef616334fe3f36115d276cb49ff45
+    digest: 5756f4de06a8190bff3cfac0d9d673700efaca70fbf3f7c1e2ad97b6bc396b59
     home: https://www.openebs.io/
     icon: https://raw.githubusercontent.com/cncf/artwork/HEAD/projects/openebs/icon/color/openebs-icon-color.png
     keywords:
@@ -4269,4 +4269,4 @@ entries:
     urls:
     - https://github.com/openebs/openebs/releases/download/openebs-4.0.0/openebs-4.0.0.tgz
     version: 4.0.0
-generated: "2026-12-14T00:43:25.454912181Z"
+generated: "2026-12-14T00:44:04.516651692Z"
