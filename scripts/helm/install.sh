@@ -209,7 +209,7 @@ loki_args() {
   fi
 }
 nats_args() {
-  echo -n "$(openebs_set_args "mayastor.nats.cluster.enabled=false,mayastor.nats.cluster.replicas=1")"
+  echo -n "$(openebs_set_args "mayastor.nats.config.cluster.enabled=false,mayastor.nats.config.cluster.replicas=1")"
 }
 
 helm_installed() {
