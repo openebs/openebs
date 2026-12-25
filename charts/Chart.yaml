@@ -59,14 +59,6 @@ annotations:
       image: docker.io/grafana/loki:3.4.2
     - name: k8s-sidecar
       image: docker.io/kiwigrid/k8s-sidecar:1.30.2
-    - name: nats
-      image: docker.io/nats:2.9.17-alpine
-    - name: nats-box
-      image: docker.io/natsio/nats-box:0.13.8
-    - name: nats-server-config-reloader
-      image: docker.io/natsio/nats-server-config-reloader:0.10.1
-    - name: prometheus-nats-exporter
-      image: docker.io/natsio/prometheus-nats-exporter:0.11.0
     - name: alpine-bash
       image: docker.io/openebs/alpine-bash:4.6.0
     - name: alpine-sh
@@ -107,6 +99,8 @@ annotations:
       image: docker.io/openebs/mc:RELEASE.2024-11-21T17-21-54Z
     - name: minio
       image: docker.io/openebs/minio:RELEASE.2024-12-18T13-15-44Z
+    - name: nats
+      image: docker.io/openebs/nats:2.15.4
     - name: openebs-upgrade-job
       image: docker.io/openebs/openebs-upgrade-job:v4.7.0-develop
     - name: provisioner-localpv
