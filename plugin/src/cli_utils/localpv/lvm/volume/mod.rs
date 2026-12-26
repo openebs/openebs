@@ -1,4 +1,5 @@
 use super::{CliArgs, Error, GetVolumeArg, GetVolumesArg};
+use crate::cli_utils::localpv::find_pv;
 use plugin::resources::utils::{print_table, CreateRows, GetHeaderRow};
 use types::{LvmVolRecord, LvmVolume, LvmVolumeObject};
 
@@ -8,6 +9,9 @@ use lazy_static::lazy_static;
 use prettytable::{row, Row};
 
 pub(crate) mod types;
+
+/// Name of the LocalPV-LVM CSI driver.
+const LVM_DRIVER: &str = "local.csi.openebs.io";
 
 lazy_static! {
     pub(crate) static ref LVM_VOLUME_HEADER: Row =
@@ -102,7 +106,7 @@ async fn get_lvm_vol_output(
         let lvm_vol_name = lvm_vol.name_unchecked();
 
         // Find the matching PV
-        let pv = pvs.iter().find(|pv| pv.name_unchecked() == lvm_vol_name);
+        let pv = find_pv(&pvs, LVM_DRIVER, &lvm_vol_name);
 
         if let Some(pv) = pv {
             lvm_volumes.push(LvmVolumeObject::try_from((&lvm_vol, pv.clone()))?);

@@ -1,4 +1,5 @@
 use super::{CliArgs, Error, GetVolumeArg, GetVolumesArg};
+use crate::cli_utils::localpv::find_pv;
 use plugin::resources::utils::{print_table, CreateRows, GetHeaderRow};
 use types::{ZfsVolRecord, ZfsVolume, ZfsVolumeObject};
 
@@ -8,6 +9,9 @@ use lazy_static::lazy_static;
 use prettytable::{row, Row};
 
 pub(crate) mod types;
+
+/// Name of the LocalPV-ZFS CSI driver.
+const ZFS_DRIVER: &str = "zfs.csi.openebs.io";
 
 lazy_static! {
     pub(crate) static ref ZFS_VOLUME_HEADER: Row =
@@ -99,7 +103,7 @@ async fn get_zfs_vol_record(
     let mut zfs_volumes: Vec<ZfsVolumeObject> = Vec::with_capacity(zfs_vols.len());
     for zfs_vol in zfs_vols {
         let zfs_vol_name = zfs_vol.name_unchecked();
-        let pv = pvs.iter().find(|pv| pv.name_unchecked() == zfs_vol_name);
+        let pv = find_pv(&pvs, ZFS_DRIVER, &zfs_vol_name);
 
         if let Some(pv) = pv {
             zfs_volumes.push(ZfsVolumeObject::try_from((zfs_vol, pv.clone()))?);
