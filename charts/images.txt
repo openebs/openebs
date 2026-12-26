@@ -1,4 +1,4 @@
-docker.io/grafana/alloy:v1.8.1
+docker.io/grafana/alloy:v1.8.3
 docker.io/grafana/loki:3.4.2
 docker.io/kiwigrid/k8s-sidecar:1.30.2
 docker.io/nats:2.9.17-alpine

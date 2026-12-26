@@ -27,7 +27,7 @@ dependencies:
     repository: https://grafana.github.io/helm-charts
     condition: loki.enabled
   - name: alloy
-    version: 1.0.1
+    version: 1.0.3
     repository: https://grafana.github.io/helm-charts
     condition: alloy.enabled
   - name: localpv-provisioner
@@ -54,7 +54,7 @@ dependencies:
 annotations:
   helm.sh/images: |
     - name: alloy
-      image: docker.io/grafana/alloy:v1.8.1
+      image: docker.io/grafana/alloy:v1.8.3
     - name: loki
       image: docker.io/grafana/loki:3.4.2
     - name: k8s-sidecar
