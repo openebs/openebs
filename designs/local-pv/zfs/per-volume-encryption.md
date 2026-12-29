@@ -98,7 +98,7 @@ As an application owner, I create a Secret holding a key and annotate my PVC wit
 
 #### Story 2 — zero configuration for StatefulSets and operators
 
-As a platform operator, I publish a StorageClass with `autoCreateEncryptionKey: "true"`. Every PVC created from it — including the ones an operator or a StatefulSet creates for me — gets its own key, with nothing to configure per PVC.
+As a platform operator, I enable the auto mode when installing the driver, and publish a StorageClass with `autoCreateEncryptionKey: "true"`. Every PVC created from it — including the ones an operator or a StatefulSet creates for me — gets its own key, with nothing to configure per PVC.
 
 #### Story 3 — keys held in our KMS
 
@@ -141,7 +141,7 @@ At CreateVolume of a new volume (a retried request for an existing volume return
 2. **fails closed**: a key source with `encryption: off` is rejected with `InvalidArgument`, instead of provisioning a plaintext volume; on a StorageClass that leaves `encryption` unset, a key source enables it with the default cipher (`on`). Without a key source, `encryption` behaves as before: a legacy `keylocation`, or a key inherited from an encrypted parent dataset;
 3. resolves the source:
    - **Secret**: validates it (present, 64 hex characters after trimming surrounding whitespace) and fails fast with `InvalidArgument` otherwise;
-   - **auto**: records the reference to `zfs-enc-<volume>` only; the key itself is created by the node (see [Key Lifecycle](#key-lifecycle));
+   - **auto**: records the reference to `zfs-enc-<volume>` only; the key itself is created by the node (see [Key Lifecycle](#key-lifecycle)). When the auto mode is not enabled (see [Helm and RBAC](#helm-and-rbac)), it is rejected with `FailedPrecondition`;
 4. forces `keyformat=hex`, records the reference on the CR, and does not persist an unused legacy `keylocation`;
 5. returns `openebs.io/encrypted` in the volume context: `"volume"` for a per-volume key, `"storageclass"` for the StorageClass-level `keylocation`.
 
@@ -263,9 +263,10 @@ Keeping the key material out of etcd is then a matter of [etcd encryption at res
 ### Helm and RBAC
 
 - Controller: its existing cluster-wide `get`/`list` on Secrets (needed by the CSI sidecars) is reused to validate user Secrets. No write access to Secrets.
-- Node: `get secrets` cluster-wide (a user Secret lives in the PVC's namespace; `get` only, not `list`), and `create`/`delete` on Secrets through a Role scoped to the namespace of the generated keys.
-- Namespace of the generated keys: `encryptionKeys.namespace`, `openebs-zfs-encryption-keys` by default, created by the chart and the static YAML, and kept on `helm uninstall` like the keys it holds. It cannot be the driver namespace. With `create` on Secrets in a namespace and `get` cluster-wide, the node could create a `kubernetes.io/service-account-token` Secret for any ServiceAccount of that namespace and read the token. The driver namespace holds privileged ServiceAccounts (`kube-system` with the static YAML); the keys namespace holds none, and must be kept that way. Node and controller read it from `OPENEBS_ENCRYPTION_KEYS_NAMESPACE`.
-- `encryptionPolicies.enabled` (default `true`) renders three ValidatingAdmissionPolicies and their bindings, only when the cluster serves the API: one makes the PVC annotation immutable, for every namespace; one protects the managed keys (see [Protecting the Generated Keys](#protecting-the-generated-keys)); one lets the node create only Opaque Secrets named `zfs-enc-<volume>` with the `auto-managed` label in the namespace of the generated keys, as defense in depth. Like the chart's CRDs, the key protection carries `helm.sh/resource-policy: keep`: `helm uninstall` leaves it in place, since the keys outlive the driver, and a later `helm install` adopts it again. The static `deploy/zfs-operator.yaml` does not include the policies; the docs show how to render and apply them.
+- Node: `get secrets` cluster-wide (a user Secret lives in the PVC's namespace; `get` only, not `list`), and, with the auto mode, `create`/`delete` on Secrets through a Role scoped to the namespace of the generated keys.
+- Auto mode: opt-in, with `encryptionKeys.enabled` (default `false`), since it gives the node write access to Secrets. Disabled, the chart renders none of the objects below, the node writes no Secret, and the controller rejects `autoCreateEncryptionKey`. Disabled later, the node no longer deletes the keys it generated: they stay, on the safe side. The static `deploy/zfs-operator.yaml` is rendered with the defaults; the docs show how to render one with the auto mode.
+- Namespace of the generated keys: `encryptionKeys.namespace`, `openebs-zfs-encryption-keys` by default, created by the chart, and kept on `helm uninstall` like the keys it holds. It cannot be the driver namespace. With `create` on Secrets in a namespace and `get` cluster-wide, the node could create a `kubernetes.io/service-account-token` Secret for any ServiceAccount of that namespace and read the token. The driver namespace holds privileged ServiceAccounts (`kube-system` with the static YAML); the keys namespace holds none, and must be kept that way. Node and controller read it from `OPENEBS_ENCRYPTION_KEYS_NAMESPACE`.
+- `encryptionPolicies.enabled` (default `true`) renders up to three ValidatingAdmissionPolicies and their bindings, only when the cluster serves the API: one makes the PVC annotation immutable, for every namespace; with the auto mode, one protects the managed keys (see [Protecting the Generated Keys](#protecting-the-generated-keys)), and one lets the node create only Opaque Secrets named `zfs-enc-<volume>` with the `auto-managed` label in the namespace of the generated keys, as defense in depth. Like the chart's CRDs, the key protection carries `helm.sh/resource-policy: keep`: `helm uninstall` leaves it in place, since the keys outlive the driver, and a later `helm install` adopts it again. The static `deploy/zfs-operator.yaml` does not include the policies; the docs show how to render and apply them.
 
 ### Risks and Mitigations
 
@@ -280,6 +281,7 @@ Keeping the key material out of etcd is then a matter of [etcd encryption at res
 | A managed key left behind. | Deleted after `zfs destroy`. After a failed creation, the provisioner's retry reuses it; a key is only left behind if the PVC is deleted while its provisioning keeps failing, and the docs show how to find and remove it. A key without data protects nothing. |
 | A key that no longer matches. | Hex validation at create and at every load-key; an explicit wrong-key error instead of a bare `zfs` failure. |
 | Cluster-wide Secret read. | The node gets `get` only, not `list`; the controller's existing `get`/`list` is unchanged; write rights are the node's only, namespaced to the namespace of the generated keys. |
+| Write access to Secrets granted where generated keys are never used. | The auto mode is opt-in (`encryptionKeys.enabled`): without it, the node has no write access to Secrets. |
 | The node's `create` on Secrets used to mint a token for a privileged ServiceAccount. | Write rights only in the namespace of the generated keys, which holds no ServiceAccount but `default`; on Kubernetes 1.30+, an admission policy also limits the node to labelled Opaque `zfs-enc-*` Secrets there. |
 | Reading a managed key through the API (including backup tools that copy Secrets). | Admission control cannot block reads. RBAC limits them to principals with access to Secrets in the namespace of the generated keys; cluster administrators can still read them. Keeping keys out of Secrets altogether is left to a KMS plugin (see [Alternatives](#alternatives)). |
 | The KMS copy of a generated key may be missing: nothing checks that ESO pushed it, and a `PushSecret` status can report it as synced when it is not ([external-secrets#7123]). | Documented as a limitation; monitor the backup on the KMS side, not only ESO's status. A KMS plugin would store the key in the KMS before the volume is created. |
@@ -291,7 +293,7 @@ Keeping the key material out of etcd is then a matter of [etcd encryption at res
 Three pull requests, each building and passing the tests on its own, in this order:
 
 1. **Secret mode** — `encryptionKeyRef` on `VolumeInfo` (v1 and v1alpha1) with deepcopy and CRD manifests; node side (create with the key on stdin, load-key at mount, zvol device wait, wrong-key error, node RBAC); controller side (annotation, validation, fail closed, clones and restores cannot pick another key, PV marker); the admission policy making the annotation immutable; docs, including the ESO pull pattern and the Velero limitation.
-2. **Auto mode** — `autoCreateEncryptionKey`; the managed Secret created and deleted by the node; the namespace of the generated keys and the node Role there; the key-protection and key-creation ValidatingAdmissionPolicies; docs, including the ESO push pattern, and a StatefulSet sample.
+2. **Auto mode** — `autoCreateEncryptionKey`, opt-in with `encryptionKeys.enabled`; the managed Secret created and deleted by the node; the namespace of the generated keys and the node Role there; the key-protection and key-creation ValidatingAdmissionPolicies; docs, including the ESO push pattern, and a StatefulSet sample.
 3. **Clones** — load the parent key before `zfs clone`; docs.
 
 ## Test Plan
@@ -323,7 +325,7 @@ Three pull requests, each building and passing the tests on its own, in this ord
 - 2026-11-23: aligned with the review of [zfs-localpv#786]: cached PVCs checked by UID, a key source enables an unset `encryption`, an unknown `encryption` value and an encrypted volume whose PVC is unknown rejected, and the PVC annotation made immutable by an admission policy.
 - 2026-12-09: phase 1, keys from a Secret, merged in [zfs-localpv#786].
 - 2026-12-14: phase 2 review ([zfs-localpv#807]): generated keys moved to a namespace of their own, so the node's write access to Secrets cannot mint tokens; a key-creation admission policy; clones and restores with `autoCreateEncryptionKey` of a source without per-volume key rejected; a PVC cannot name a generated key.
-- 2026-12-29: maintainer review of [zfs-localpv#807]: a failed creation keeps its generated key; the API table no longer says that `autoCreateEncryptionKey` requires `encryption`.
+- 2026-12-29: maintainer review of [zfs-localpv#807]: the auto mode made opt-in (`encryptionKeys.enabled`); a failed creation keeps its generated key; the API table no longer says that `autoCreateEncryptionKey` requires `encryption`.
 
 ## Drawbacks
 
@@ -350,6 +352,7 @@ None.
   - restore fails for the per-volume key modes, while the control volume restores intact. The plugin rebuilds the restored ZFSVolume with its vendored zfs-localpv API types (v1.6.1, 2021), which drop the key source, so `zfs recv` fails (`Cannot use 'prompt' keylocation because stdin is in use`);
   - backups are stored **in clear text**: the backup path uses a non-raw `zfs send`, which decrypts on the fly — also reported in [zfs-localpv#430], and true of the existing StorageClass encryption. Raw sends (`zfs send -w`), which keep backups encrypted, are proposed in [zfs-localpv#774]. For per-volume keys, a raw backup can only be restored with the volume's original key, which the auto mode deletes together with the volume unless it was backed up to a KMS, and the plugin must carry the key source; supporting restore therefore still needs an updated plugin, a follow-up tracked in [OEP 4340]. The restore step proposed in [zfs-localpv#774] (reloading the key from the pool's `keylocation`, then re-attaching the volume to the pool's encryption root) must also skip volumes that have their own key.
 - **Deleting the namespace of the generated keys** is blocked by the admission policy while managed keys exist, which is intended, including after `helm uninstall`; the break-glass annotation lifts it. Changing `encryptionKeys.namespace` needs the keys moved or restored first.
+- **Disabling the auto mode** while volumes use generated keys keeps them usable, but the node no longer deletes their keys with them.
 - **ESO backups are not verified** by the driver, and a `PushSecret` status can be wrong ([external-secrets#7123]); monitor them on the KMS side.
 - **The admission policies** are only rendered when the cluster serves the `ValidatingAdmissionPolicy` API (Kubernetes 1.30+), and are enabled by default, with `encryptionPolicies.enabled` to turn them off. Rendering the chart without a cluster (`helm template`, the static `deploy/zfs-operator.yaml`) leaves them out; without the policy, setting the annotation at creation is up to the user.
 
