@@ -7,7 +7,7 @@ owners:
   - "@rdegez"
 editor: "@rdegez"
 creation-date: 2026-10-05
-last-updated: 2026-12-14
+last-updated: 2026-12-29
 status: implementable
 ---
 
@@ -106,7 +106,7 @@ As a security officer, I want the source of truth, or a recovery copy, of every 
 
 ### API
 
-**StorageClass parameter** (optional, requires the existing `encryption` parameter):
+**StorageClass parameter** (optional; like the annotation, it enables an unset `encryption` with the default cipher, and is refused with `encryption: off`):
 
 | Parameter | Meaning |
 |---|---|
@@ -166,7 +166,7 @@ A driver-managed key lives exactly as long as its data, so its lifecycle is owne
 
 - **Creation**: the node generates the key and stores it in the managed Secret right before `zfs create`. It is idempotent across retries, and a pre-existing Secret of that name without the managed label is never adopted.
 - **Deletion**: the node deletes the Secret only after `zfs destroy` succeeded, before releasing the ZFSVolume finalizer. Since deleting a key cannot be undone, it requires positive proof that the dataset is gone: its parent dataset can be listed and the dataset is not under it. Any other outcome, or a failed delete, keeps the finalizer and the key, and the deletion is retried.
-- **Failed creation**: if the dataset cannot be created, the node deletes the key at once, once its pool can be listed and the dataset is not in it. The ZFSVolume of a failed volume carries no finalizer, so its deletion never reaches the destroy path; without this, a PVC deleted while its provisioning keeps failing would leave its key behind.
+- **Failed creation**: if the dataset cannot be created, the node keeps the key. The provisioner retries with the same volume name, maybe on another node, and the retry reuses it; deleting it could race with that retry, and a key without data protects nothing. The ZFSVolume of a failed volume carries no finalizer, so a PVC deleted while its provisioning keeps failing leaves its key behind; the docs show how to find and remove it.
 - **Keeping the data**: deleting a ZFSVolume whose finalizer was removed first, as [import-existing-volume.md] documents to keep a dataset, does not run `zfs destroy`, so the key is kept too and the dataset can be imported again.
 - **Clones** share their parent's Secret and never create nor delete it. ZFS refuses to destroy a parent that still has clones, so the parent's key outlives them.
 - **User Secrets** are never touched.
@@ -275,9 +275,9 @@ Keeping the key material out of etcd is then a matter of [etcd encryption at res
 | A plaintext volume created by mistake. | A key source enables an unset `encryption`; fail closed on a key source with `encryption: off`, on an encrypted volume whose PVC is unknown, on a clone or a restore whose PVC names another key, and on a clone or a restore with `autoCreateEncryptionKey` whose source has no per-volume key. |
 | An annotation added or changed on an existing PVC, missed by a provisioning under way (e.g. a `WaitForFirstConsumer` PVC annotated late). | The annotation is immutable once the PVC exists (admission policy); documented: set it at creation. |
 | The managed Secret is the only copy of a key. | `immutable: true`, the ValidatingAdmissionPolicy, and an optional ESO `PushSecret` copy in the KMS. |
-| A managed key deleted while its data still exists. | Deletion is tied to `zfs destroy` on the node, not to the ZFSVolume object, and requires `zfs list` to report the dataset as missing. A PVC annotation cannot name a generated key, so no other volume can share it. After a failed creation, the key is kept if the ZFSVolume was deleted or replaced, since a retry may use it. |
+| A managed key deleted while its data still exists. | Deletion is tied to `zfs destroy` on the node, not to the ZFSVolume object, and requires `zfs list` to report the dataset as missing. A PVC annotation cannot name a generated key, so no other volume can share it. A failed creation keeps its key, since a retry may use it. |
 | The namespace of the generated keys deleted, or `encryptionKeys.namespace` changed, while volumes use generated keys. | The admission policy, kept on `helm uninstall`, blocks the deletion; documented: back the keys up first. |
-| A managed key left behind. | Deleted after `zfs destroy`, and at once when the dataset cannot be created and the node can confirm it. Otherwise the provisioner's retry reuses it; a key is only left behind if the PVC is deleted meanwhile, and the docs show how to find and remove it. |
+| A managed key left behind. | Deleted after `zfs destroy`. After a failed creation, the provisioner's retry reuses it; a key is only left behind if the PVC is deleted while its provisioning keeps failing, and the docs show how to find and remove it. A key without data protects nothing. |
 | A key that no longer matches. | Hex validation at create and at every load-key; an explicit wrong-key error instead of a bare `zfs` failure. |
 | Cluster-wide Secret read. | The node gets `get` only, not `list`; the controller's existing `get`/`list` is unchanged; write rights are the node's only, namespaced to the namespace of the generated keys. |
 | The node's `create` on Secrets used to mint a token for a privileged ServiceAccount. | Write rights only in the namespace of the generated keys, which holds no ServiceAccount but `default`; on Kubernetes 1.30+, an admission policy also limits the node to labelled Opaque `zfs-enc-*` Secrets there. |
@@ -297,8 +297,8 @@ Three pull requests, each building and passing the tests on its own, in this ord
 ## Test Plan
 
 - **Unit**: create-argument builders (`prompt` vs legacy file); key validation and trimming; `UsesManagedKey`; managed Secret creation (labels, immutability, `volume` entry, no owner reference, no finalizer), idempotency and refusal to adopt an unmanaged Secret; empty annotation rejected; "dataset does not exist" classification before a key is deleted; PV marker values; a clone's annotation naming another key rejected; the guards of `EnsureParentKeyLoaded`; which volume owns a managed key (own key, clone, user Secret); managed Secret removal (never an unlabelled Secret, already-gone is fine); zvol device wait (appears, times out, context cancelled).
-- **Integration** (`tests/encryption_test.go`, in the existing minikube + ZFS CI, where the chart installs the admission policies): a volume with a key Secret and one in auto mode are provisioned and mounted, record their key reference and carry the PV marker; a key is reloaded at mount after being unloaded, as after a reboot, and a changed key is refused; the annotation of an existing PVC cannot be added, changed or removed; an ext4 zvol also reloads its key at mount; an empty annotation, a missing Secret and a StorageClass without `encryption` or with `encryption: off` are rejected; generated keys are distinct, labelled, protected by the admission policy and deleted with their volume; a clone and a restore share their source's key, and are rejected when their PVC names another Secret.
-- **Manual e2e** (done on a single-node Talos cluster, Kubernetes 1.33, OpenZFS 2.3.3, with a real ZFS pool): both modes on filesystem and raw block volumes; fail-closed and hardening cases; keys created by the node only; the admission policy (deletion and label removal denied to cluster-admin, unrelated Secrets unaffected, break-glass, node allowed); keys unloaded then reloaded at mount; managed key deleted after `zfs destroy`; ZFSVolume deleted without its dataset, key kept, dataset re-imported and read back; no key left behind by a failing `zfs create`; clones and snapshot restores sharing their parent's key, parent destroyed only after them, and rejected when their PVC names another key; an empty annotation rejected; the PV marker (`volume`, `storageclass`); snapshot lifecycle; **node reboot** (every volume remounted on the first attempt, no zvol ENOENT, data read back); ESO 2.12 pull with OpenBao, and push with OpenBao and OVHcloud OKMS (mTLS), every key in its own entry, kept after the volume's deletion, restored to the exact key; upgrade from the stock chart; and the Velero investigation described below.
+- **Integration** (`tests/encryption_test.go`, in the existing minikube + ZFS CI, where the chart installs the admission policies): a volume with a key Secret and one in auto mode are provisioned and mounted, record their key reference and carry the PV marker; a key is reloaded at mount after being unloaded, as after a reboot, and a changed key is refused; the annotation of an existing PVC cannot be added, changed or removed; an ext4 zvol also reloads its key at mount; an empty annotation, a missing Secret and a StorageClass without `encryption` or with `encryption: off` are rejected; generated keys are distinct, labelled, protected by the admission policy and deleted with their volume; a clone and a restore share their source's key, and are rejected when their PVC names another Secret, or when their StorageClass sets `autoCreateEncryptionKey` and their source has no per-volume key.
+- **Manual e2e** (done on a single-node Talos cluster, Kubernetes 1.33, OpenZFS 2.3.3, with a real ZFS pool): both modes on filesystem and raw block volumes; fail-closed and hardening cases; keys created by the node only; the admission policy (deletion and label removal denied to cluster-admin, unrelated Secrets unaffected, break-glass, node allowed); keys unloaded then reloaded at mount; managed key deleted after `zfs destroy`; ZFSVolume deleted without its dataset, key kept, dataset re-imported and read back; a failing `zfs create` keeps its key, reused by the retry; clones and snapshot restores sharing their parent's key, parent destroyed only after them, and rejected when their PVC names another key; an empty annotation rejected; the PV marker (`volume`, `storageclass`); snapshot lifecycle; **node reboot** (every volume remounted on the first attempt, no zvol ENOENT, data read back); ESO 2.12 pull with OpenBao, and push with OpenBao and OVHcloud OKMS (mTLS), every key in its own entry, kept after the volume's deletion, restored to the exact key; upgrade from the stock chart; and the Velero investigation described below.
 - **Not covered by an automated test**: a PVC that cannot be read (the check sits in `CreateVolume`, which reads the PVC through the API), the deletion of the namespace of the generated keys while keys exist, a creation retried after a timeout, and a ZFSVolume deleted without its dataset (covered by the manual e2e above).
 
 ## Docs
@@ -323,6 +323,7 @@ Three pull requests, each building and passing the tests on its own, in this ord
 - 2026-11-23: aligned with the review of [zfs-localpv#786]: cached PVCs checked by UID, a key source enables an unset `encryption`, an unknown `encryption` value and an encrypted volume whose PVC is unknown rejected, and the PVC annotation made immutable by an admission policy.
 - 2026-12-09: phase 1, keys from a Secret, merged in [zfs-localpv#786].
 - 2026-12-14: phase 2 review ([zfs-localpv#807]): generated keys moved to a namespace of their own, so the node's write access to Secrets cannot mint tokens; a key-creation admission policy; clones and restores with `autoCreateEncryptionKey` of a source without per-volume key rejected; a PVC cannot name a generated key.
+- 2026-12-29: maintainer review of [zfs-localpv#807]: a failed creation keeps its generated key; the API table no longer says that `autoCreateEncryptionKey` requires `encryption`.
 
 ## Drawbacks
 
