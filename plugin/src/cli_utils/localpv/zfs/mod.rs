@@ -7,6 +7,9 @@ pub(crate) mod node;
 pub(crate) mod supportability;
 pub(crate) mod volume;
 
+/// Name of the LocalPV-ZFS CSI driver.
+pub(crate) const ZFS_DRIVER: &str = "zfs.csi.openebs.io";
+
 /// LocalPV zfs operations.
 #[derive(Parser, Debug)]
 pub enum Operations {

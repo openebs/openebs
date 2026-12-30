@@ -2,6 +2,7 @@ use crate::cli_utils::{
     localpv::lvm::{
         node::{lvm_nodes, types::LvmNode},
         volume::{lvm_volumes, types::LvmVolume},
+        LVM_DRIVER,
     },
     supportability::dump::dump_dynamic_resource,
 };
@@ -87,7 +88,7 @@ async fn dump_lvm_vscont_and_vs_class(
     k8s_client: &ClientSet,
     root_path: &Path,
 ) -> Result<(), Error> {
-    let lvm_driver = "local.csi.openebs.io".to_string();
+    let lvm_driver = LVM_DRIVER.to_string();
 
     // Create the root dir path
     create_directory_if_not_exist(root_path)?;

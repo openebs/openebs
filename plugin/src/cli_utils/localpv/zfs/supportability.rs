@@ -2,6 +2,7 @@ use crate::cli_utils::{
     localpv::zfs::{
         node::{types::ZfsNode, zfs_nodes},
         volume::{types::ZfsVolume, zfs_volumes},
+        ZFS_DRIVER,
     },
     supportability::dump::dump_dynamic_resource,
 };
@@ -87,7 +88,7 @@ async fn dump_zfs_vscont_and_vs_class(
     k8s_client: &ClientSet,
     root_path: &Path,
 ) -> Result<(), Error> {
-    let zfs_driver = "zfs.csi.openebs.io".to_string();
+    let zfs_driver = ZFS_DRIVER.to_string();
 
     // Create the root dir path
     create_directory_if_not_exist(root_path)?;

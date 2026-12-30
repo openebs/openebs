@@ -1,4 +1,4 @@
-use super::{CliArgs, Error, GetVolumeArg, GetVolumesArg};
+use super::{CliArgs, Error, GetVolumeArg, GetVolumesArg, LVM_DRIVER};
 use crate::cli_utils::localpv::find_pv;
 use plugin::resources::utils::{print_table, CreateRows, GetHeaderRow};
 use types::{LvmVolRecord, LvmVolume, LvmVolumeObject};
@@ -9,9 +9,6 @@ use lazy_static::lazy_static;
 use prettytable::{row, Row};
 
 pub(crate) mod types;
-
-/// Name of the LocalPV-LVM CSI driver.
-const LVM_DRIVER: &str = "local.csi.openebs.io";
 
 lazy_static! {
     pub(crate) static ref LVM_VOLUME_HEADER: Row =

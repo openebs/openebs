@@ -7,6 +7,9 @@ pub(crate) mod node;
 pub(crate) mod supportability;
 pub(crate) mod volume;
 
+/// Name of the LocalPV-LVM CSI driver.
+pub(crate) const LVM_DRIVER: &str = "local.csi.openebs.io";
+
 /// LocalPV lvm operations.
 #[derive(Parser, Debug)]
 pub enum Operations {
