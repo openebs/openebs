@@ -85,7 +85,7 @@ helm delete `<RELEASE NAME>` -n `<RELEASE NAMESPACE>`
 | Repository | Name | Version |
 |------------|------|---------|
 |  | openebs-crds | 4.7.0-develop |
-| https://grafana.github.io/helm-charts | alloy | 1.0.1 |
+| https://grafana.github.io/helm-charts | alloy | 1.0.3 |
 | https://grafana.github.io/helm-charts | loki | 6.29.0 |
 | https://openebs.github.io/dynamic-localpv-provisioner | localpv-provisioner | 4.7.0-develop |
 | https://openebs.github.io/lvm-localpv | lvm-localpv | 1.11.0-develop |
