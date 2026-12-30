@@ -97,9 +97,14 @@ helm delete `<RELEASE NAME>` -n `<RELEASE NAMESPACE>`
 
 | Key | Description | Default |
 |:----|:------------|:--------|
+| alloy.&ZeroWidthSpace;alloy.&ZeroWidthSpace;extraEnv[0] | Expose the node name so the alloy config can scope discovery to this node only. | <pre>{<br>"name":"NODE_NAME",<br>"valueFrom":{<br>"fieldRef":{<br>"fieldPath":"spec.nodeName"<br>}<br>}<br>}</pre> |
+| alloy.&ZeroWidthSpace;alloy.&ZeroWidthSpace;stabilityLevel | Minimum stability level of components to enable. Set to "experimental" when walEnabled is true, as loki.write WAL is an experimental feature. | `"generally-available"` |
+| alloy.&ZeroWidthSpace;alloy.&ZeroWidthSpace;storagePath | Path inside the container where alloy WAL data is stored. | `"/var/lib/alloy/wal"` |
+| alloy.&ZeroWidthSpace;controller.&ZeroWidthSpace;volumes.&ZeroWidthSpace;extra[0] | emptyDir volume for alloy WAL; survives pod restarts within the same pod lifecycle. | <pre>{<br>"emptyDir":{<br>"sizeLimit":"200Mi"<br>},<br>"name":"alloy-wal"<br>}</pre> |
 | alloy.&ZeroWidthSpace;enabled | Enable/Disable Alloy. | `true` |
 | alloy.&ZeroWidthSpace;logging_config.&ZeroWidthSpace;labels | Labels to enable scraping on, at-least one of these labels should be present. | <pre>{<br>"openebs.io/logging":true<br>}</pre> |
 | alloy.&ZeroWidthSpace;logging_config.&ZeroWidthSpace;tenant_id | X-Scope-OrgID to be populated when pushing logs. Make sure the caller also uses the same. | `"openebs"` |
+| alloy.&ZeroWidthSpace;logging_config.&ZeroWidthSpace;walEnabled | Enable WAL for the loki.write component. Classified experimental in Alloy v1.8.1; keep false until validated on a stable Alloy release. To enable WAL: --set alloy.alloy.stabilityLevel=experimental --set alloy.logging_config.walEnabled=true | `false` |
 | engines.&ZeroWidthSpace;local.&ZeroWidthSpace;hostpath.&ZeroWidthSpace;enabled | Enable/Disable Dynamic LocalPV Provisioner | `true` |
 | engines.&ZeroWidthSpace;local.&ZeroWidthSpace;lvm.&ZeroWidthSpace;enabled | Enable/Disable LocalPV LVM Storage Engine | `true` |
 | engines.&ZeroWidthSpace;local.&ZeroWidthSpace;rawfile.&ZeroWidthSpace;enabled | Enable/Disable LocalPV Rawfile Storage Engine | `false` |
