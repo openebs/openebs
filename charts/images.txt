@@ -1,10 +1,6 @@
 docker.io/grafana/alloy:v1.8.1
 docker.io/grafana/loki:3.4.2
 docker.io/kiwigrid/k8s-sidecar:1.30.2
-docker.io/nats:2.9.17-alpine
-docker.io/natsio/nats-box:0.13.8
-docker.io/natsio/nats-server-config-reloader:0.10.1
-docker.io/natsio/prometheus-nats-exporter:0.11.0
 docker.io/openebs/alpine-bash:4.6.0
 docker.io/openebs/alpine-sh:4.6.0
 docker.io/openebs/etcd:3.6.4-debian-12-r0
@@ -25,6 +21,7 @@ docker.io/openebs/mayastor-obs-callhome:develop
 docker.io/openebs/mayastor-operator-diskpool:develop
 docker.io/openebs/mc:RELEASE.2024-11-21T17-21-54Z
 docker.io/openebs/minio:RELEASE.2024-12-18T13-15-44Z
+docker.io/openebs/nats:2.15.4
 docker.io/openebs/openebs-upgrade-job:v4.7.0-develop
 docker.io/openebs/provisioner-localpv:4.6.0
 docker.io/openebs/provisioner-localpv:4.7.0-develop
