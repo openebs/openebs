@@ -309,13 +309,13 @@ alloy:
           {{- end }}
 
           rule {
-            regex  = "__meta_kubernetes_pod_label_(.+)"
-            action = "labelmap"
+            source_labels = ["__meta_kubernetes_pod_label_app"]
+            target_label  = "app"
           }
 
           rule {
-            regex  = "__meta_kubernetes_pod_label_(.+)"
-            action = "labelmap"
+            source_labels = ["__meta_kubernetes_namespace"]
+            target_label  = "namespace"
           }
 
           rule {
@@ -372,6 +372,11 @@ alloy:
 
           stage.multiline {
             firstline = "^  (\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2}):(\\d{2}).(\\d{6})Z"
+          }
+
+          // Keep filename: a restarted container's 0.log and 1.log would otherwise share a stream.
+          stage.label_drop {
+            values = ["stream"]
           }
         }
 
