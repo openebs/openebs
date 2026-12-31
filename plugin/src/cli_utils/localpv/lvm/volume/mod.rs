@@ -1,4 +1,5 @@
-use super::{CliArgs, Error, GetVolumeArg, GetVolumesArg};
+use super::{CliArgs, Error, GetVolumeArg, GetVolumesArg, LVM_DRIVER};
+use crate::cli_utils::localpv::find_pv;
 use plugin::resources::utils::{print_table, CreateRows, GetHeaderRow};
 use types::{LvmVolRecord, LvmVolume, LvmVolumeObject};
 
@@ -102,7 +103,7 @@ async fn get_lvm_vol_output(
         let lvm_vol_name = lvm_vol.name_unchecked();
 
         // Find the matching PV
-        let pv = pvs.iter().find(|pv| pv.name_unchecked() == lvm_vol_name);
+        let pv = find_pv(&pvs, LVM_DRIVER, &lvm_vol_name);
 
         if let Some(pv) = pv {
             lvm_volumes.push(LvmVolumeObject::try_from((&lvm_vol, pv.clone()))?);
